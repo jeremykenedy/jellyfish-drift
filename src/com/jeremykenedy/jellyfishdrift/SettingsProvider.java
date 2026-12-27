@@ -91,6 +91,11 @@ public final class SettingsProvider extends ContentProvider {
         });
     cursor.addRow(
         new Object[] {"show_clock", "Show clock", "boolean", "false", "true|false", false});
+    for (String[] row : JellyfishDetail.SCHEMA) {
+      StringBuilder choices = new StringBuilder();
+      for (int i = 3; i < row.length; i++) choices.append(row[i]).append('|');
+      cursor.addRow(new Object[] {row[0], row[1], "choice", row[2], choices + "random", true});
+    }
     return cursor;
   }
 
@@ -108,6 +113,8 @@ public final class SettingsProvider extends ContentProvider {
         });
     cursor.addRow(
         new Object[] {"show_clock", Boolean.toString(preferences.getBoolean("show_clock", false))});
+    for (String[] row : JellyfishDetail.SCHEMA)
+      cursor.addRow(new Object[] {row[0], preferences.getString(row[0], row[2])});
     return cursor;
   }
 

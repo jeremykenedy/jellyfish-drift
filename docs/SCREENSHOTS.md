@@ -1,11 +1,7 @@
 # Screenshots
 
-Current 3.0.0/code7 captures from a physical Fire TV AFTDEC012E/API 30 at 1920 x 1080, October 22, 2026 (Pacific). The first row shows actual bound non-test Dreams: dark/few/moon/slow with clock off, then bright/schools/nettle/fast/rays with clock on at early and later times. Settings, licenses, and Preview remain outside the Dream.
+These captures show 3.1.0 on a Google TV API 34 emulator at 1920 by 1080. The first two images show the same moving scene at different times. Settings are operated with the TV remote.
 
-<table>
-<tr><td width="33%"><img src="../art/screenshots/physical-classic-clock-off.png" alt="Dark water, three moon jellyfish, clock off"><br>Clock off</td><td width="33%"><img src="../art/screenshots/physical-classic-clock-start.png" alt="Bright water, schools, clock on"><br>Clock on</td><td width="33%"><img src="../art/screenshots/physical-classic-clock-drift.png" alt="Same Dream with later clock position"><br>Clock later</td></tr>
-<tr><td width="33%"><img src="../art/screenshots/physical-settings.png" alt="Native settings with Show clock focused"><br>Settings</td><td width="33%"><img src="../art/screenshots/physical-credits.png" alt="Offline Credits"><br>Credits</td><td width="33%"><img src="../art/screenshots/physical-licenses-scrolled.png" alt="Scrolled Apache license"><br>Licenses</td></tr>
-<tr><td width="33%"><img src="../art/screenshots/physical-preview.png" alt="Native Preview before Home"><br>Preview</td><td width="33%"><img src="../art/screenshots/physical-preview-resumed.png" alt="Native Preview resumed after Home"><br>Resumed</td></tr>
-</table>
+<table><tr><td><img src="../art/screenshots/preview-api34-3.1.0.png" alt="Translucent 3D jellyfish"><br>Preview</td><td><img src="../art/screenshots/later-api34-3.1.0.png" alt="The same jellyfish scene later in its animation"><br>Later in the scene</td><td><img src="../art/screenshots/settings-api34-3.1.0.png" alt="Native settings with preview selected"><br>Settings</td></tr></table>
 
-[Image provenance and SHA-256 hashes](../art/screenshots/sources.json) identify the exact candidate. See the [verification scope](VERIFICATION.md) for native controls, task navigation, and sampled presentation results. These are the original illustrated scene, not filmed animals.
+[Capture provenance](../art/screenshots/native-3.1.0.json) records the reviewed APK and image hashes. Physical TV presentation rates and sustained thermal performance remain to be measured for this renderer.

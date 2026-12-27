@@ -1,5 +1,11 @@
 # Verification
 
+## Version 3.1.0 candidate
+
+Code 8 uses native 3D geometry. Local settings, installer, mesh and motion tests pass. Gradle checks enforce full host line and branch coverage and Java formatting. Native Preview and settings rendered on the Google TV API 34 emulator, and images at separate times show movement. The release APK DEX matches the reviewed build. Physical TV runtime and sustained presentation rates are not established for this renderer. The older physical measurements below apply to the Canvas release.
+
+## Historical version 3.0.0 evidence
+
 The current Jellyfish Drift candidate is 3.0.0, Android code 7. Its signed APK SHA-256 is `2e3a8e5ad912b40bb614568e83c0f752b26e5be3bf9e8f06bb02e917063e3cb2`, 1,242,197 bytes. Package identities and signing keys remain separate between classic and V2.
 
 ## Current checks

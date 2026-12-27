@@ -3,7 +3,7 @@
   <a href="https://github.com/jeremykenedy/jellyfish-drift#gh-dark-mode-only"><picture><source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="art/banner-mobile-still-dark.93739e324fc0.svg"><source media="(prefers-reduced-motion: reduce)" srcset="art/banner-still-dark.03ea33107cec.svg"><source media="(max-width: 600px)" srcset="art/banner-mobile-dark.3ff6403710eb.svg"><img src="art/banner-dark.d991103a1450.svg#gh-dark-mode-only" alt="Jellyfish Drift" width="800"></picture></a>
 </p>
 
-<p align="center">The original illustrated jellyfish screensaver, with dark and light water and adjustable movement.</p>
+<p align="center">Translucent 3D jellyfish with contracting bells, independent tentacles and configurable water and movement.</p>
 
 <p align="center"><strong><a href="https://github.com/jeremykenedy/fire-tv-toolkit#desktop-app">Install with Fire TV Toolkit</a></strong><br>Download Toolkit for macOS, Windows or Linux, connect your TV and open <a href="https://github.com/jeremykenedy/fire-tv-toolkit/blob/main/docs/DESKTOP.md#install-all-screensavers">Screensavers</a>.</p>
 
@@ -22,7 +22,7 @@
   <a href="https://github.com/sponsors/jeremykenedy"><img src="https://img.shields.io/badge/Sponsor-jeremykenedy-EA4AAA?logo=githubsponsors&logoColor=white" alt="Sponsor Jeremy Kenedy"></a>
 </p>
 
-Version 3 restores the original public 1.0.0 Canvas scene in the same app package. [Jellyfish Drift V2](https://github.com/jeremykenedy/jellyfish-drift-v2) is the separate filmed app. Both can remain installed, with independent preferences. See the [verification record](docs/VERIFICATION.md).
+Version 3.1 replaces the illustrated scene with animated 3D geometry in the existing app package. Your saved settings remain available. See the [upgrade guide](docs/releases/v3.1.0.md).
 
 If you enjoy Jellyfish Drift, show your support by starring the repository.
 
@@ -41,22 +41,22 @@ If you enjoy Jellyfish Drift, show your support by starring the repository.
 
 ## Privacy
 
-The classic scene uses bundled artwork, with no network permission, advertisements, analytics, or tracking. The optional command-line installer contacts GitHub to download published release files and verify their checksum.
+The scene renders locally, with no network permission, advertisements, analytics, or tracking. The optional command-line installer contacts GitHub to download published release files and verify their checksum.
 
 ## Features
 
 | Feature | What it does | Details |
 | --- | --- | --- |
-| Classic scene | Original illustrated jellyfish and continuous motion | [Architecture](docs/ARCHITECTURE.md) |
+| 3D animals | Contracting bells, flowing tentacles and folded oral arms | [Architecture](docs/ARCHITECTURE.md) |
 | Water and lighting | Dark or light backgrounds and optional rays | [Configuration](docs/CONFIGURATION.md) |
-| Creature controls | Amount, species, movement, and random choices | [Configuration](docs/CONFIGURATION.md) |
+| Creature controls | Size, species, current, palette, translucency and movement | [Configuration](docs/CONFIGURATION.md) |
 | Native settings | Preview and offline licenses, operated on the TV | [Gallery](docs/SCREENSHOTS.md) |
-| Independent apps | Classic retains its package; filmed V2 is a separate install | [Upgrade guide](docs/releases/v3.0.0.md) |
+| Frame rate | Choose 24, 30 or 60 FPS independently of swimming speed | [Rendering controls](docs/CONFIGURATION.md) |
 | Optional clock | Local time, slowly drifting, off by default | [Clock settings](docs/CONFIGURATION.md) |
 
 ## Requirements
 
-- Android 6.0 (API 23) or later on a compatible TV device.
+- Android 6.0 (API 23) or later with OpenGL ES 2.0 on a compatible TV device.
 - A system or host application that supports Android DreamService screensavers.
 - ADB access from a computer when sideloading.
 
@@ -95,19 +95,17 @@ firetv-screensavers --install=jellyfish-drift --yes
 firetv-screensavers --uninstall=jellyfish-drift --force
 ```
 
-Toolkit also manages launcher choices, sleep/screensaver timers, and supported settings protection. Installation does not select a screensaver. Configure the classic scene in Jellyfish Drift's native settings; see the [integration contract](docs/INTEGRATION.md).
+Toolkit also manages launcher choices, sleep/screensaver timers, and supported settings protection. Installation does not select a screensaver. Configure the scene in Jellyfish Drift's native settings; see the [integration contract](docs/INTEGRATION.md).
 
 ## Configuration
 
-Open Jellyfish Drift to choose water background, amount, movement, species, lighting, or randomization. All six original settings are effective again. The [configuration guide](docs/CONFIGURATION.md) documents their original values and provider.
+Open Jellyfish Drift to choose water, species, amount, size, tentacle length, current, palette, translucency, marine snow and movement. The [configuration guide](docs/CONFIGURATION.md) documents every choice and the settings provider.
 
 ## Screenshots
 
-<table>
-<tr><td width="33%"><img src="art/screenshots/physical-classic-clock-off.png" alt="Clock off"><br>Clock off</td><td width="33%"><img src="art/screenshots/physical-classic-clock-start.png" alt="Clock on"><br>Clock on</td><td width="33%"><img src="art/screenshots/physical-settings.png" alt="Native settings"><br>Native settings</td></tr>
-</table>
+<table><tr><td><img src="art/screenshots/preview-api34-3.1.0.png" alt="Translucent jellyfish on Google TV"><br>Preview</td><td><img src="art/screenshots/later-api34-3.1.0.png" alt="Jellyfish later in the same animation"><br>In motion</td><td><img src="art/screenshots/settings-api34-3.1.0.png" alt="Native jellyfish settings"><br>Settings</td></tr></table>
 
-Current physical Fire TV captures show actual clock off/on Dreams and native settings. See the [full gallery and provenance](docs/SCREENSHOTS.md) and [sampled presentation results](docs/VERIFICATION.md).
+Current Google TV API 34 emulator captures. See the [full gallery and provenance](docs/SCREENSHOTS.md).
 
 ## Building and testing
 
@@ -133,7 +131,8 @@ The build requires Android SDK platform 36, build-tools 36.0.0, JDK 17 or later,
 - [CI](docs/CI.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Release process](docs/RELEASING.md)
-- [Version 3.0.0 classic restoration guide](docs/releases/v3.0.0.md)
+- [Version 3.1.0 upgrade guide](docs/releases/v3.1.0.md)
+- [Historical version 3.0.0 classic restoration guide](docs/releases/v3.0.0.md)
 - [Historical version 2.0.0 filmed release](docs/releases/v2.0.0.md)
 - [Historical version 1.0.0 notes](docs/releases/v1.0.0.md)
 

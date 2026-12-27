@@ -77,6 +77,14 @@ public final class SettingsActivity extends Activity {
         new String[] {"off", "on", "random"},
         new String[] {"Off", "On", "Random"},
         "off");
+    for (String[] row : JellyfishDetail.SCHEMA) {
+      String[] values = java.util.Arrays.copyOfRange(row, 3, row.length + 1);
+      values[values.length - 1] = "random";
+      String[] labels = values.clone();
+      for (int i = 0; i < labels.length; i++)
+        labels[i] = Character.toUpperCase(labels[i].charAt(0)) + labels[i].substring(1);
+      addChoice(content, row[1], row[0], values, labels, row[2]);
+    }
     CheckBox clock = new CheckBox(this);
     clock.setText("Show clock");
     clock.setTextSize(18);

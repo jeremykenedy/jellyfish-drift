@@ -2,245 +2,226 @@ package com.jeremykenedy.jellyfishdrift;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.LinearGradient;
-import android.graphics.Matrix;
-import android.graphics.Paint;
-import android.graphics.Shader;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.opengl.Matrix;
 import android.os.SystemClock;
 import android.preference.PreferenceManager;
-import android.view.Choreographer;
-import android.view.View;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.util.Random;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
 
-final class JellyfishSceneView extends View {
-  private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-  private final Random random = new Random(40319L);
-  private final Bitmap[] species = new Bitmap[3];
-  private final float[] particleX = new float[86];
-  private final float[] particleY = new float[86];
-  private final float[] particleSize = new float[86];
-  private final Matrix rayMatrix = new Matrix();
-  private LinearGradient backgroundGradient;
-  private LinearGradient rayGradient;
-  private LinearGradient shimmerGradient;
-  private JellyfishOptions options;
-  private Jelly[] jellyfish;
-  private long startedAt;
-  private boolean running;
-  private final FramePacer framePacer = new FramePacer();
-  private final Choreographer choreographer = Choreographer.getInstance();
+final class JellyfishSceneView extends GLSurfaceView implements GLSurfaceView.Renderer {
+  private final JellyfishOptions options;
+  private final JellyfishDetail detail;
+  private final FloatBuffer geometry, quad;
+  private final int vertices;
+  private final float[] projection = new float[16],
+      view = new float[16],
+      viewProjection = new float[16],
+      model = new float[16];
+  private int jelly, ocean;
+  private static final float[][] COLORS = {
+    {.63f, .90f, 1f},
+    {1f, .54f, .24f},
+    {.82f, .50f, 1f},
+    {.9f, .95f, 1f},
+    {1f, .64f, .28f},
+    {.7f, .44f, 1f},
+    {.3f, .82f, 1f}
+  };
 
-  JellyfishSceneView(Context context) {
-    super(context);
-    setLayerType(View.LAYER_TYPE_HARDWARE, null);
-    species[0] = BitmapFactory.decodeResource(getResources(), R.drawable.jellyfish_moon);
-    species[1] = BitmapFactory.decodeResource(getResources(), R.drawable.jellyfish_nettle);
-    species[2] = BitmapFactory.decodeResource(getResources(), R.drawable.jellyfish_stripe);
-    for (int i = 0; i < particleX.length; i++) {
-      particleX[i] = random.nextFloat();
-      particleY[i] = random.nextFloat();
-      particleSize[i] = 0.7f + random.nextFloat() * 2.5f;
-    }
-    loadOptions();
-  }
-
-  void start() {
-    if (!running) {
-      running = true;
-      startedAt = SystemClock.uptimeMillis();
-      framePacer.reset();
-      choreographer.postFrameCallback(frameCallback);
-    }
-  }
-
-  void stop() {
-    running = false;
-    choreographer.removeFrameCallback(frameCallback);
-  }
-
-  @Override
-  protected void onDraw(Canvas canvas) {
-    super.onDraw(canvas);
-    if (getWidth() == 0 || getHeight() == 0) return;
-    float time = (SystemClock.uptimeMillis() - startedAt) / 1000f;
-    drawBackground(canvas, time);
-    drawParticles(canvas, time);
-    for (int i = 0; i < jellyfish.length; i++) drawJellyfish(canvas, jellyfish[i], time);
-  }
-
-  @Override
-  protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-    super.onSizeChanged(width, height, oldWidth, oldHeight);
-    if (width <= 0 || height <= 0) return;
-    int top = options.lightBackground ? 0xffb4d9d8 : 0xff061527;
-    int bottom = options.lightBackground ? 0xffe0d8bd : 0xff020711;
-    backgroundGradient = new LinearGradient(0, 0, 0, height, top, bottom, Shader.TileMode.CLAMP);
-    int alpha = options.lightBackground ? 25 : 37;
-    shimmerGradient =
-        new LinearGradient(
-            0,
-            0,
-            0,
-            height * 0.72f,
-            new int[] {
-              withAlpha(0xfff2f6d4, alpha), withAlpha(0xff8edce6, 0), withAlpha(0xff8edce6, 0)
-            },
-            new float[] {0f, 0.42f, 1f},
-            Shader.TileMode.CLAMP);
-    rayGradient =
-        new LinearGradient(
-            0,
-            0,
-            width * 0.1f,
-            height * 0.76f,
-            withAlpha(0xffd7fff1, 17),
-            withAlpha(0xffd7fff1, 0),
-            Shader.TileMode.CLAMP);
-  }
-
-  private final Choreographer.FrameCallback frameCallback =
-      new Choreographer.FrameCallback() {
+  private float aspect = 1.77778f;
+  private volatile boolean running;
+  private long started, next;
+  private final Runnable frame =
+      new Runnable() {
         @Override
-        public void doFrame(long frameTimeNanos) {
-          if (running) {
-            if (framePacer.shouldDraw(frameTimeNanos)) invalidate();
-            choreographer.postFrameCallback(this);
-          }
+        public void run() {
+          if (!running) return;
+          requestRender();
+          long now = SystemClock.uptimeMillis();
+          next = Math.max(next, now) + 1000 / detail.frameRate;
+          postDelayed(this, Math.max(1, next - now));
         }
       };
 
-  private void loadOptions() {
-    SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(getContext());
-    Random randomChoice = new Random(System.currentTimeMillis());
+  JellyfishSceneView(Context context) {
+    super(context);
+    SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+    boolean randomize = prefs.getBoolean("randomize_all", false);
+    Random random = new Random();
     options =
         JellyfishOptions.resolve(
-            preferences.getString("background", "dark"),
-            preferences.getString("density", "handful"),
-            preferences.getString("motion", "normal"),
-            preferences.getString("species", "moon"),
-            preferences.getString("light_rays", "off"),
-            preferences.getBoolean("randomize_all", false),
-            randomChoice);
-    jellyfish = new Jelly[options.count];
-    int columns = Math.max(1, (int) Math.ceil(Math.sqrt(options.count * 16f / 9f)));
-    int rows = (int) Math.ceil(options.count / (float) columns);
-    float maximumScale = 0.42f * (float) Math.sqrt(7f / options.count) * 1.2f;
-    float margin = Math.min(0.34f, maximumScale * 0.5f + 0.1f);
-    for (int i = 0; i < jellyfish.length; i++) {
-      float scale =
-          0.42f * (float) Math.sqrt(7f / options.count) * (0.8f + random.nextFloat() * 0.4f);
-      int row = i / columns;
-      int column = i % columns;
-      float x = (column + 0.5f + (random.nextFloat() - 0.5f) * 0.24f) / columns;
-      float rowPosition = rows == 1 ? 0.5f : row / (float) (rows - 1);
-      float centerY =
-          margin + rowPosition * (1f - margin * 2f) + (random.nextFloat() - 0.5f) * 0.04f / rows;
-      jellyfish[i] =
-          new Jelly(x, centerY - scale * 0.16f, scale, random.nextFloat() * 6.28f, options.species);
+            prefs.getString("background", "dark"),
+            prefs.getString("density", "handful"),
+            prefs.getString("motion", "normal"),
+            prefs.getString("species", "moon"),
+            prefs.getString("light_rays", "off"),
+            randomize,
+            random);
+    String[] values = new String[JellyfishDetail.SCHEMA.length];
+    for (int i = 0; i < values.length; i++)
+      values[i] = prefs.getString(JellyfishDetail.SCHEMA[i][0], JellyfishDetail.SCHEMA[i][2]);
+    detail = new JellyfishDetail(values, randomize, random);
+    float[] points = new JellyGeometry().vertices;
+    vertices = points.length / 4;
+    geometry = buffer(points);
+    quad = buffer(new float[] {-1, -1, 1, -1, -1, 1, 1, 1});
+    setEGLContextClientVersion(2);
+    setPreserveEGLContextOnPause(true);
+    setRenderer(this);
+    setRenderMode(RENDERMODE_WHEN_DIRTY);
+  }
+
+  void start() {
+    if (running) return;
+    running = true;
+    started = SystemClock.uptimeMillis();
+    next = started;
+    onResume();
+    post(frame);
+  }
+
+  void stop() {
+    if (!running) return;
+    running = false;
+    removeCallbacks(frame);
+    onPause();
+  }
+
+  private static FloatBuffer buffer(float[] points) {
+    FloatBuffer result =
+        ByteBuffer.allocateDirect(points.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    result.put(points).position(0);
+    return result;
+  }
+
+  private String asset(String name) {
+    try (java.io.InputStream in = getContext().getAssets().open(name)) {
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] bytes = new byte[4096];
+      int n;
+      while ((n = in.read(bytes)) != -1) out.write(bytes, 0, n);
+      return out.toString("UTF-8");
+    } catch (java.io.IOException failed) {
+      throw new IllegalStateException(name, failed);
     }
   }
 
-  private void drawBackground(Canvas canvas, float time) {
-    paint.setShader(backgroundGradient);
-    canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
-    paint.setShader(null);
-    if (options.shimmer) drawLightRays(canvas, time);
+  private static int shader(int kind, String source) {
+    int result = GLES20.glCreateShader(kind);
+    GLES20.glShaderSource(result, source);
+    GLES20.glCompileShader(result);
+    int[] ok = new int[1];
+    GLES20.glGetShaderiv(result, GLES20.GL_COMPILE_STATUS, ok, 0);
+    if (ok[0] == 0) throw new IllegalStateException(GLES20.glGetShaderInfoLog(result));
+    return result;
   }
 
-  private void drawLightRays(Canvas canvas, float time) {
-    paint.setShader(shimmerGradient);
-    canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
-    paint.setShader(null);
-    for (int i = 0; i < 7; i++) {
+  private static int program(String vertex, String fragment) {
+    int v = shader(GLES20.GL_VERTEX_SHADER, vertex),
+        f = shader(GLES20.GL_FRAGMENT_SHADER, fragment),
+        p = GLES20.glCreateProgram();
+    GLES20.glAttachShader(p, v);
+    GLES20.glAttachShader(p, f);
+    GLES20.glLinkProgram(p);
+    int[] ok = new int[1];
+    GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0);
+    if (ok[0] == 0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(p));
+    GLES20.glDeleteShader(v);
+    GLES20.glDeleteShader(f);
+    return p;
+  }
+
+  @Override
+  public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+    jelly = program(asset("jelly.vert"), asset("jelly.frag"));
+    ocean =
+        program(
+            "attribute vec2 position;varying vec2 uv;void"
+                + " main(){uv=position*.5+.5;gl_Position=vec4(position,0.,1.);}",
+            asset("ocean.frag"));
+  }
+
+  @Override
+  public void onSurfaceChanged(GL10 gl, int w, int h) {
+    GLES20.glViewport(0, 0, w, h);
+    aspect = w / (float) Math.max(h, 1);
+    Matrix.perspectiveM(projection, 0, 44, aspect, .1f, 80);
+  }
+
+  private static void uniform(int p, String key, float value) {
+    GLES20.glUniform1f(GLES20.glGetUniformLocation(p, key), value);
+  }
+
+  private void background(float time) {
+    GLES20.glDisable(GLES20.GL_BLEND);
+    GLES20.glUseProgram(ocean);
+    uniform(ocean, "time", time);
+    uniform(ocean, "aspect", aspect);
+    uniform(ocean, "brightness", options.lightBackground ? 2.7f : 1f);
+    uniform(ocean, "water", options.lightBackground ? 1 : 2);
+    uniform(ocean, "rays", options.shimmer ? .7f : 0);
+    uniform(ocean, "particles", detail.particles);
+    uniform(ocean, "shade", .2f);
+    int location = GLES20.glGetAttribLocation(ocean, "position");
+    quad.position(0);
+    GLES20.glEnableVertexAttribArray(location);
+    GLES20.glVertexAttribPointer(location, 2, GLES20.GL_FLOAT, false, 0, quad);
+    GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+    GLES20.glDisableVertexAttribArray(location);
+  }
+
+  @Override
+  public void onDrawFrame(GL10 gl) {
+    GLES20.glClearColor(0, 0, .02f, 1);
+    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+    if (!running) return;
+    float time = (SystemClock.uptimeMillis() - started) / 1000f * options.speed;
+    background(time);
+    float drift = detail.camera == 0 ? 0 : (float) Math.sin(time * .035) * .25f;
+    Matrix.setLookAtM(view, 0, drift, 0, 13, 0, 0, -2, 0, 1, 0);
+    Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0);
+    GLES20.glUseProgram(jelly);
+    GLES20.glEnable(GLES20.GL_BLEND);
+    GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+    GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+    GLES20.glUniformMatrix4fv(
+        GLES20.glGetUniformLocation(jelly, "viewProjection"), 1, false, viewProjection, 0);
+    uniform(jelly, "time", time);
+    uniform(jelly, "species", options.species);
+    uniform(jelly, "length", detail.length);
+    uniform(jelly, "current", detail.current);
+    uniform(jelly, "pulse", detail.pulse);
+    uniform(jelly, "opacity", detail.translucency);
+    float[] color = detail.palette == 0 ? COLORS[options.species] : COLORS[detail.palette + 2];
+    GLES20.glUniform3f(GLES20.glGetUniformLocation(jelly, "color"), color[0], color[1], color[2]);
+    int attr = GLES20.glGetAttribLocation(jelly, "data");
+    geometry.position(0);
+    GLES20.glEnableVertexAttribArray(attr);
+    GLES20.glVertexAttribPointer(attr, 4, GLES20.GL_FLOAT, false, 16, geometry);
+    for (int i = options.count - 1; i >= 0; i--) {
+      float phase = i * 2.399963f;
       float x =
-          getWidth() * (i / 7f + 0.08f) + (float) Math.sin(time * 0.11f + i) * getWidth() * 0.025f;
-      rayMatrix.setTranslate(x, 0);
-      rayGradient.setLocalMatrix(rayMatrix);
-      paint.setShader(rayGradient);
-      canvas.drawRect(
-          x - getWidth() * 0.035f, 0, x + getWidth() * 0.035f, getHeight() * 0.76f, paint);
+          (float) Math.sin(phase + 1.7f) * 6.1f
+              + (float) Math.sin(time * .105 + phase) * (.2f + detail.current);
+      float rise = JellyGeometry.rise(time, phase, .72f + .055f * (i % 5));
+      float y = (float) Math.sin(rise * .35f + phase) * 4.8f;
+      float z = -(i % 5) * 1.15f;
+      float scale = detail.size * (options.count <= 7 ? 1.16f : .75f) * (i % 4 == 0 ? 1.22f : .87f);
+      Matrix.setIdentityM(model, 0);
+      Matrix.translateM(model, 0, x, y, z);
+      Matrix.rotateM(model, 0, (float) Math.sin(time * .14 + phase) * 9, 0, 0, 1);
+      Matrix.rotateM(model, 0, time * 1.6f + phase * 32, 0, 1, 0);
+      Matrix.scaleM(model, 0, scale, scale, scale);
+      GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(jelly, "model"), 1, false, model, 0);
+      uniform(jelly, "phase", phase);
+      GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertices);
     }
-    paint.setShader(null);
-  }
-
-  private void drawParticles(Canvas canvas, float time) {
-    int color = options.lightBackground ? 0xff426771 : 0xffb6e7ed;
-    paint.setColor(color);
-    for (int i = 0; i < particleX.length; i++) {
-      float y =
-          (particleY[i] * getHeight() - time * (4f + particleSize[i] * 3f) * options.speed)
-              % getHeight();
-      if (y < 0) y += getHeight();
-      paint.setAlpha(30 + (int) (24 * (0.5f + 0.5f * Math.sin(time * 0.7f + i))));
-      canvas.drawCircle(particleX[i] * getWidth(), y, particleSize[i], paint);
-    }
-    paint.setAlpha(255);
-  }
-
-  private void drawJellyfish(Canvas canvas, Jelly jelly, float time) {
-    Bitmap image = species[jelly.species];
-    float h = getHeight() * jelly.scale;
-    float w = h * image.getWidth() / image.getHeight();
-    float driftX =
-        (float) Math.sin(time * 0.12f * options.speed + jelly.phase) * getWidth() * 0.035f;
-    float driftY =
-        (float) Math.sin(time * 0.31f * options.speed + jelly.phase) * getHeight() * 0.026f;
-    float pulse = 1f + 0.035f * (float) Math.sin(time * 1.1f * options.speed + jelly.phase);
-    float cx = jelly.x * getWidth() + driftX;
-    float cy = jelly.y * getHeight() + driftY;
-    updateMesh(jelly, image, time);
-    canvas.save();
-    canvas.translate(cx - w * pulse * 0.5f, cy - h * pulse * 0.34f);
-    canvas.scale(w * pulse / image.getWidth(), h * pulse / image.getHeight());
-    paint.setAlpha(options.lightBackground ? 242 : 255);
-    canvas.drawBitmapMesh(
-        image, Jelly.MESH_COLUMNS, Jelly.MESH_ROWS, jelly.mesh, 0, null, 0, paint);
-    paint.setAlpha(255);
-    canvas.restore();
-  }
-
-  private void updateMesh(Jelly jelly, Bitmap image, float time) {
-    int position = 0;
-    for (int row = 0; row <= Jelly.MESH_ROWS; row++) {
-      float y = row / (float) Jelly.MESH_ROWS;
-      float tail = Math.max(0f, (y - 0.33f) / 0.67f);
-      for (int column = 0; column <= Jelly.MESH_COLUMNS; column++) {
-        float x = column / (float) Jelly.MESH_COLUMNS;
-        float breathing = (float) Math.sin(time * 1.05f * options.speed + jelly.phase) * 0.012f;
-        float pulse = y < 0.38f ? (x - 0.5f) * breathing : 0f;
-        float wave =
-            (float) Math.sin(time * 0.78f * options.speed + jelly.phase + y * 7.3f + x * 1.1f)
-                * tail
-                * 0.028f;
-        jelly.mesh[position++] = (x + pulse + wave) * image.getWidth();
-        jelly.mesh[position++] = y * image.getHeight();
-      }
-    }
-  }
-
-  private static int withAlpha(int color, int alpha) {
-    return (color & 0x00ffffff) | (Math.max(0, Math.min(255, alpha)) << 24);
-  }
-
-  private static final class Jelly {
-    static final int MESH_COLUMNS = 12;
-    static final int MESH_ROWS = 28;
-    final float[] mesh = new float[(MESH_COLUMNS + 1) * (MESH_ROWS + 1) * 2];
-    final float x;
-    final float y;
-    final float scale;
-    final float phase;
-    final int species;
-
-    Jelly(float x, float y, float scale, float phase, int species) {
-      this.x = x;
-      this.y = y;
-      this.scale = scale;
-      this.phase = phase;
-      this.species = species;
-    }
+    GLES20.glDisableVertexAttribArray(attr);
   }
 }

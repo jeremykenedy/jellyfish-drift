@@ -4,6 +4,8 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="$ROOT/build/tests"
 mkdir -p "$OUT"
 javac -source 8 -target 8 -d "$OUT" \
+  "$ROOT/src/com/jeremykenedy/jellyfishdrift/JellyfishDetail.java" \
+  "$ROOT/src/com/jeremykenedy/jellyfishdrift/JellyGeometry.java" \
   "$ROOT/src/com/jeremykenedy/jellyfishdrift/JellyfishOptions.java" \
   "$ROOT/src/com/jeremykenedy/jellyfishdrift/SettingsValues.java" \
   "$ROOT/src/com/jeremykenedy/jellyfishdrift/FramePacer.java" \

@@ -1,0 +1,19 @@
+{
+  "version": "3.1.0",
+  "source": "Google TV API 34 emulator at 1920 by 1080",
+  "reviewed_apk_sha256": "31ab9f8b19f18b0ab982d141b253ad2661b103035d28ac823109d50db545439d",
+  "captures": [
+    {
+      "file": "preview-api34-3.1.0.png",
+      "sha256": "b0f4f30af76919bfba094958db050827bec42b8e4735639252f3e92d69117dce"
+    },
+    {
+      "file": "later-api34-3.1.0.png",
+      "sha256": "127a700699a236a5fa2e2b08da6041d5538688b569a16768ad4b6de6b7ed3b33"
+    },
+    {
+      "file": "settings-api34-3.1.0.png",
+      "sha256": "31e09a57da0a9a45d157343b4774b7a2c9b1bf62f3eb8b13c10857b86f695190"
+    }
+  ]
+}

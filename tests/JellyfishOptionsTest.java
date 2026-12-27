@@ -9,6 +9,39 @@ public final class JellyfishOptionsTest {
     verifyExplicitAndRandomSelections();
     verifySettingsProviderValues();
     verifyOptionalClock();
+    float[] vertices = new JellyGeometry().vertices;
+    check(vertices.length > 5000 && vertices.length % 12 == 0, "closed triangle mesh");
+    for (float value : vertices) check(Float.isFinite(value), "finite mesh coordinates");
+    check(
+        JellyGeometry.contraction(0, 1, 1) != JellyGeometry.contraction(1, 1, 1),
+        "bell contracts over time");
+    check(JellyGeometry.rise(100, 1, 1) > JellyGeometry.rise(0, 1, 1), "jellyfish travel upwards");
+    String[] extras = new String[JellyfishDetail.SCHEMA.length];
+    for (int row = 0; row < extras.length; row++) {
+      String[] schema = JellyfishDetail.SCHEMA[row];
+      extras[row] = schema[2];
+      for (int option = 3; option < schema.length; option++)
+        check(SettingsValues.isSupported(schema[0], schema[option]), "accepted extra choice");
+      check(!SettingsValues.isSupported(schema[0], "invalid"), "bad extra choice rejected");
+    }
+    for (int row = 0; row < extras.length; row++) {
+      String[] schema = JellyfishDetail.SCHEMA[row];
+      check(SettingsValues.isSupported(schema[0], "random"), "random extra choice");
+      for (int option = 3; option < schema.length; option++) {
+        extras[row] = schema[option];
+        check(
+            new JellyfishDetail(extras, false, new Random(1)).frameRate > 0,
+            "explicit detail choice");
+      }
+      extras[row] = "invalid";
+      check(new JellyfishDetail(extras, false, new Random(1)).frameRate > 0, "detail fallback");
+      extras[row] = "random";
+      check(new JellyfishDetail(extras, false, new Random(1)).frameRate > 0, "per choice random");
+      extras[row] = schema[2];
+    }
+    check(new JellyfishDetail(extras, true, new Random(1)).frameRate > 0, "random all details");
+    JellyfishDetail detail = new JellyfishDetail(extras, false, new Random(1));
+    check(detail.frameRate == 30 && detail.length > 1 && detail.particles == 35, "detail defaults");
     System.out.println("Jellyfish settings tests passed.");
   }
 

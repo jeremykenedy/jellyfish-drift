@@ -13,7 +13,7 @@ public final class SettingsValues {
     if ("light_rays".equals(key)) return oneOf(value, "off", "on", "random");
     if ("randomize_all".equals(key) || "show_clock".equals(key))
       return oneOf(value, "true", "false");
-    return false;
+    return JellyfishDetail.supported(key, value);
   }
 
   private static boolean oneOf(String value, String... allowed) {
